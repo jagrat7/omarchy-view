@@ -3,6 +3,7 @@ import QtQuick.Effects
 import Quickshell
 import Quickshell.Wayland
 import "../../common"
+import "../../common" as Common
 import "../../common/functions"
 import "../../services"
 
@@ -306,7 +307,7 @@ Item { // Window
         visible: (root.windowData?.monitor ?? -1) === root.widgetMonitorId
         anchors.fill: parent
         radius: Style.cornerRadius
-        color: Color.popups.background
+        color: Common.Color.popups.background
     }
 
     ScreencopyView {
@@ -341,7 +342,7 @@ Item { // Window
         color: (root.selected || root.dropTarget) ? ColorUtils.applyAlpha(Style.selectedFill, Math.min(1, root.effectiveWindowOverlayOpacity + 0.30)) :
             root.pressed ? ColorUtils.applyAlpha(Style.pressedFill, Math.min(1, root.effectiveWindowOverlayOpacity + 0.30)) :
             root.hovered ? ColorUtils.applyAlpha(Style.hoverFill, Math.min(1, root.effectiveWindowOverlayOpacity + 0.20)) :
-            ColorUtils.applyAlpha(Color.popups.background, root.effectiveWindowOverlayOpacity)
+            ColorUtils.applyAlpha(Common.Color.popups.background, root.effectiveWindowOverlayOpacity)
         border.color: (root.selected || root.dropTarget) ? Style.selectedBorderColor :
             (root.hovered || root.pressed ? Style.hoverBorderColor : Style.normalBorderColor)
         border.width: (root.selected || root.dropTarget) ? Math.max(2, Style.selectedBorderWidth) : Style.normalBorderWidth

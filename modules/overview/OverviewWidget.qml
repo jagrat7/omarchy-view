@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../../common"
+import "../../common" as Common
 import "../../common/functions"
 import "../../common/widgets"
 import "../../services"
@@ -31,9 +32,9 @@ Item {
     property var workspaceIds: HyprlandData.workspaceIds
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
     property real overviewScale: Config.options.overview.scale
-    property color activeBorderColor: ColorUtils.applyAlpha(Color.launcher.selectedText, 0.55)
-    property color workspaceCursorFill: Color.launcher.selectedBackground
-    property color workspaceHoverFill: ColorUtils.applyAlpha(Color.launcher.selectedText, 0.045)
+    property color activeBorderColor: ColorUtils.applyAlpha(Common.Color.launcher.selectedText, 0.55)
+    property color workspaceCursorFill: Common.Color.launcher.selectedBackground
+    property color workspaceHoverFill: ColorUtils.applyAlpha(Common.Color.launcher.selectedText, 0.045)
 
     property real workspaceImplicitWidth: Math.round((monitorData?.transform % 2 === 1) ?
         ((monitor.height / monitor.scale - (monitorData?.reserved?.[0] ?? 0) - (monitorData?.reserved?.[2] ?? 0)) * root.overviewScale) :
@@ -133,10 +134,10 @@ Item {
     readonly property real specialStripTitleGap: Style.spacing.md
     readonly property real specialTileLabelHeight: Math.max(Style.spacing.controlHeight, Style.font.bodySmall + Style.spacing.controlPaddingY * 2)
     readonly property real specialTileLabelPadding: Style.spacing.controlPaddingX
-    readonly property color specialPanelFill: Color.launcher.background
+    readonly property color specialPanelFill: Common.Color.launcher.background
     readonly property color specialTileFill: "transparent"
-    readonly property color specialTileHoverFill: Color.launcher.selectedBackground
-    readonly property color specialDropFill: Color.launcher.selectedBackground
+    readonly property color specialTileHoverFill: Common.Color.launcher.selectedBackground
+    readonly property color specialDropFill: Common.Color.launcher.selectedBackground
     readonly property int totalSpecialTiles: visibleSpecialWorkspaces.length + 1
     readonly property real specialSectionWidth: workspaceColumnLayout.implicitWidth
     readonly property real specialGridInnerWidth: Math.max(0, root.specialSectionWidth - root.specialStripPadding * 2)
@@ -562,7 +563,7 @@ Item {
         }
     }
 
-    StyledRectangularShadow {
+    Common.StyledRectangularShadow {
         target: overviewBackground
     }
     Rectangle { // Background
@@ -575,9 +576,9 @@ Item {
         implicitHeight: contentLayout.implicitHeight + Style.spaceReal(padding) * 2
         radius: Style.cornerRadius
         clip: true
-        color: Color.launcher.background
+        color: Common.Color.launcher.background
         border.width: Math.max(1, Style.space(2))
-        border.color: Color.launcher.border
+        border.color: Common.Color.launcher.border
 
         MouseArea {
             anchors.fill: parent
@@ -674,7 +675,7 @@ Item {
                                 )
                             }
 
-                            StyledText {
+                            Common.StyledText {
                                 anchors.centerIn: parent
                                 visible: !workspace.showWallpaper && !workspace.hasWindows
                                 text: workspaceValue
@@ -683,7 +684,7 @@ Item {
                                     weight: Font.DemiBold
                                     family: Style.font.family
                                 }
-                                color: ColorUtils.applyAlpha(Color.launcher.text, 0.28)
+                                color: ColorUtils.applyAlpha(Common.Color.launcher.text, 0.28)
                                 horizontalAlignment: Text.AlignHCenter
                                 verticalAlignment: Text.AlignVCenter
                             }
@@ -741,9 +742,9 @@ Item {
                     radius: Style.cornerRadius
                     color: root.specialPanelFill
                     border.width: Style.normalBorderWidth
-                    border.color: Color.launcher.border
+                    border.color: Common.Color.launcher.border
 
-                    StyledText {
+                    Common.StyledText {
                         anchors.left: parent.left
                         anchors.top: parent.top
                         anchors.leftMargin: root.specialStripPadding
@@ -752,7 +753,7 @@ Item {
                         font.family: Style.font.family
                         font.pixelSize: root.specialStripTitleHeight
                         font.weight: Font.DemiBold
-                        color: Color.launcher.text
+                        color: Common.Color.launcher.text
                     }
 
                     Grid {
@@ -796,7 +797,7 @@ Item {
                                 border.width: dropTarget ? Math.max(1, Style.space(2)) : Style.controlBorderWidth(false, hovered)
                                 border.color: dropTarget
                                     ? root.activeBorderColor
-                                    : Style.controlBorder(false, hovered, Color.foreground, Color.accent)
+                                    : Style.controlBorder(false, hovered, Common.Color.foreground, Common.Color.accent)
 
                                 Image {
                                     visible: specialWorkspaceTile.showWallpaper
@@ -832,17 +833,17 @@ Item {
                                     z: 2
                                     height: root.specialTileLabelHeight
                                     radius: parent.radius
-                                    color: Color.launcher.background
+                                    color: Common.Color.launcher.background
 
                                     Rectangle {
                                         anchors.left: parent.left
                                         anchors.right: parent.right
                                         anchors.top: parent.top
                                         height: Style.spacing.hairline
-                                        color: Color.launcher.border
+                                        color: Common.Color.launcher.border
                                     }
 
-                                    StyledText {
+                                    Common.StyledText {
                                         anchors.fill: parent
                                         anchors.leftMargin: root.specialTileLabelPadding
                                         anchors.rightMargin: root.specialTileLabelPadding
@@ -850,7 +851,7 @@ Item {
                                         elide: Text.ElideRight
                                         font.family: Style.font.family
                                         font.pixelSize: Style.font.bodySmall
-                                        color: Color.launcher.text
+                                        color: Common.Color.launcher.text
                                         horizontalAlignment: Text.AlignLeft
                                         verticalAlignment: Text.AlignVCenter
                                     }
@@ -1047,7 +1048,7 @@ Item {
                                                     }
                                                 }
 
-                                                StyledToolTip {
+                                                Common.StyledToolTip {
                                                     extraVisibleCondition: false
                                                     alternativeVisibleCondition: specialDragArea.containsMouse && !specialWindow.Drag.active
                                                     text: `${windowData?.title ?? "Unknown"}\n[${windowData?.class ?? "unknown"}] ${windowData?.xwayland ? "[XWayland] " : ""}`
@@ -1073,7 +1074,7 @@ Item {
                             border.width: dropTarget ? Math.max(1, Style.space(2)) : Style.controlBorderWidth(false, hovered)
                             border.color: dropTarget
                                 ? root.activeBorderColor
-                                : Style.controlBorder(false, hovered, Color.foreground, Color.accent)
+                                : Style.controlBorder(false, hovered, Common.Color.foreground, Common.Color.accent)
 
                             Image {
                                 visible: createSpecialWorkspaceTile.showWallpaper
@@ -1104,7 +1105,7 @@ Item {
                                 anchors.centerIn: parent
                                 spacing: Style.spacing.xs
 
-                                StyledText {
+                                Common.StyledText {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     visible: !createSpecialWorkspaceTile.showWallpaper
                                     text: createSpecialWorkspaceTile.dropTarget ? "Release" : "+"
@@ -1113,17 +1114,17 @@ Item {
                                         ? Style.font.title
                                         : Style.font.displayLarge
                                     font.weight: Font.DemiBold
-                                    color: ColorUtils.applyAlpha(Color.foreground, 0.92)
+                                    color: ColorUtils.applyAlpha(Common.Color.foreground, 0.92)
                                     horizontalAlignment: Text.AlignHCenter
                                 }
 
-                                StyledText {
+                                Common.StyledText {
                                     anchors.horizontalCenter: parent.horizontalCenter
                                     visible: !createSpecialWorkspaceTile.showWallpaper
                                     text: "New special"
                                     font.family: Style.font.family
                                     font.pixelSize: Style.font.bodySmall
-                                    color: ColorUtils.applyAlpha(Color.foreground, 0.72)
+                                    color: ColorUtils.applyAlpha(Common.Color.foreground, 0.72)
                                     horizontalAlignment: Text.AlignHCenter
                                 }
                             }
@@ -1395,7 +1396,7 @@ Item {
                             }
                         }
 
-                        StyledToolTip {
+                        Common.StyledToolTip {
                             extraVisibleCondition: false
                             alternativeVisibleCondition: dragArea.containsMouse && !window.Drag.active
                             text: `${windowData?.title ?? "Unknown"}\n[${windowData?.class ?? "unknown"}] ${windowData?.xwayland ? "[XWayland] " : ""}`
@@ -1426,8 +1427,8 @@ Item {
                     z: root.windowDraggingZ - 1
 
                     readonly property color lineColor: isActive
-                        ? Color.launcher.selectedText
-                        : ColorUtils.applyAlpha(Color.launcher.text, 0.75)
+                        ? Common.Color.launcher.selectedText
+                        : ColorUtils.applyAlpha(Common.Color.launcher.text, 0.75)
                     readonly property real labelGap: Math.round(root.workspaceLabelSize * 0.6)
 
                     Rectangle { // Workspace border, broken where the number sits
@@ -1462,7 +1463,7 @@ Item {
                         }
                     }
 
-                    StyledText {
+                    Common.StyledText {
                         id: labelText
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: parent.height - Math.round(implicitHeight / 2)

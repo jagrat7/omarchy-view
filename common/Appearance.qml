@@ -11,54 +11,54 @@ Singleton {
     id: root
 
     property QtObject m3colors: QtObject {
-        property color m3primary: Color.accent
-        property color m3onPrimary: Color.background
+        property color m3primary: Common.Color.accent
+        property color m3onPrimary: Common.Color.background
         property color m3primaryContainer: Style.selectedFill
-        property color m3onPrimaryContainer: Color.foreground
-        property color m3secondary: Color.accent
-        property color m3onSecondary: Color.background
+        property color m3onPrimaryContainer: Common.Color.foreground
+        property color m3secondary: Common.Color.accent
+        property color m3onSecondary: Common.Color.background
         property color m3secondaryContainer: Style.selectedFill
-        property color m3onSecondaryContainer: Color.foreground
-        property color m3background: Color.background
-        property color m3onBackground: Color.foreground
-        property color m3surface: Color.background
+        property color m3onSecondaryContainer: Common.Color.foreground
+        property color m3background: Common.Color.background
+        property color m3onBackground: Common.Color.foreground
+        property color m3surface: Common.Color.background
         property color m3surfaceContainerLow: Style.normalFill
-        property color m3surfaceContainer: Color.popups.background
+        property color m3surfaceContainer: Common.Color.popups.background
         property color m3surfaceContainerHigh: Style.hoverFill
         property color m3surfaceContainerHighest: Style.hoverFill
-        property color m3onSurface: Color.foreground
+        property color m3onSurface: Common.Color.foreground
         property color m3surfaceVariant: Style.hoverFill
-        property color m3onSurfaceVariant: Color.foreground
-        property color m3inverseSurface: Color.foreground
-        property color m3inverseOnSurface: Color.background
+        property color m3onSurfaceVariant: Common.Color.foreground
+        property color m3inverseSurface: Common.Color.foreground
+        property color m3inverseOnSurface: Common.Color.background
         property color m3outline: Style.normalBorderColor
         property color m3outlineVariant: Style.hoverBorderColor
         property color m3shadow: "#000000"
     }
 
     property QtObject colors: QtObject {
-        property color colSubtext: Qt.darker(Color.foreground, 1.4)
-        property color colLayer0: Color.background
-        property color colOnLayer0: Color.foreground
+        property color colSubtext: Qt.darker(Common.Color.foreground, 1.4)
+        property color colLayer0: Common.Color.background
+        property color colOnLayer0: Common.Color.foreground
         property color colLayer0Border: Style.normalBorderColor
         property color colLayer1: Style.normalFill
-        property color colOnLayer1: Color.foreground
-        property color colOnLayer1Inactive: Qt.darker(Color.foreground, 1.4)
+        property color colOnLayer1: Common.Color.foreground
+        property color colOnLayer1Inactive: Qt.darker(Common.Color.foreground, 1.4)
         property color colLayer1Hover: Style.hoverFill
         property color colLayer1Active: Style.selectedFill
-        property color colLayer2: Color.popups.background
-        property color colOnLayer2: Color.popups.text
+        property color colLayer2: Common.Color.popups.background
+        property color colOnLayer2: Common.Color.popups.text
         property color colLayer2Hover: Style.hoverFill
         property color colLayer2Active: Style.selectedFill
-        property color colLayer2Border: Color.popups.border
-        property color colPrimary: Color.accent
-        property color colOnPrimary: Color.background
-        property color colSecondary: Color.accent
+        property color colLayer2Border: Common.Color.popups.border
+        property color colPrimary: Common.Color.accent
+        property color colOnPrimary: Common.Color.background
+        property color colSecondary: Common.Color.accent
         property color colSecondaryContainer: Style.selectedFill
-        property color colOnSecondaryContainer: Color.foreground
-        property color colTooltip: Color.tooltip.background
-        property color colOnTooltip: Color.tooltip.text
-        property color colShadow: Util.alpha(Color.background, 0.7)
+        property color colOnSecondaryContainer: Common.Color.foreground
+        property color colTooltip: Common.Color.tooltip.background
+        property color colOnTooltip: Common.Color.tooltip.text
+        property color colShadow: Util.alpha(Common.Color.background, 0.7)
         property color colOutline: Style.normalBorderColor
     }
 
