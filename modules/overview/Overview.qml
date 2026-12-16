@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 import Quickshell.Hyprland
 import "../../common"
+import "../../common" as Common
 import "../../services"
 import "."
 
@@ -484,7 +485,7 @@ Scope {
                     id: backdropLayer
                     anchors.fill: parent
                     visible: true
-                    color: Color.launcher.scrim
+                    color: Common.Color.launcher.scrim
                     opacity: 1
                     z: 0
                 }
