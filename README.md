@@ -13,7 +13,7 @@ A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.co
 - **Scrolling layout support** — workspaces using Hyprland's scrolling (infinite) layout expand to show windows that are off-screen.
 - **Drag and drop** — drag a window onto another workspace to move it there without leaving where you are, or onto another window in the same workspace to swap them.
 - **Keyboard navigation** — move around the grid with the arrow keys or `H` `J` `K` `L`, and jump to a workspace with the number keys.
-- **Mouse actions** — click a window to focus it, click a workspace to switch to it, and middle-click a window to close it.
+- **Mouse actions** — click a window to focus it, click a workspace to switch to it, and scroll to step through workspaces.
 - **Special workspaces** — optionally show your scratchpads, toggle them, create new ones, and drag windows into them.
 - **App icons** — icons for regular apps, web apps, and terminal apps such as Neovim, Yazi and btop.
 - **Theme aware** — uses your active Omarchy theme colors and style.
@@ -79,14 +79,15 @@ focus the highlighted window, or switch to the selected workspace if it's empty.
 | `←` `→` `↑` `↓` or `H` `J` `K` `L` | Move between workspaces in the grid (wraps at the edges) |
 | `1`–`9`, `0` | Jump to workspace 1–9 of the current group (`0` is the tenth) |
 | `Enter` | Focus the highlighted window now |
-| `Escape` | Close without changing anything |
+| `Escape` | Close without focusing the highlighted window |
 
 ### Mouse
 
 | Action | Result |
 | :--- | :--- |
 | Left-click a window | Focus it |
-| Middle-click a window | Close it |
+| Scroll | Switch to the next / previous workspace |
+| Middle-click a window | Close the focused window, which may not be the one you clicked (known bug) |
 | Drag a window onto a workspace | Move it there (you stay where you are) |
 | Drag a tiled window onto another in the same workspace | Swap them |
 | Drag a floating window within its workspace | Move it to the drop position |
@@ -123,9 +124,7 @@ When opened with `open`, the overview stays open until you click, press
 
 > **Note:** On Omarchy 4.6.1, these `shell.json` settings are ignored and the
 > defaults apply. The shell gives third-party plugins a limited API without
-> `shellConfig`, so the plugin can't read its `plugins` entry. That also means
-> `showSpecialWorkspaces` stays off when configured through `shell.json` on
-> Omarchy 4.6.1.
+> `shellConfig`, so the plugin can't read its `plugins` entry.
 
 Add settings to the plugin's entry in the `plugins` array of
 `~/.config/omarchy/shell.json`, for example:
@@ -180,9 +179,9 @@ and run `hyprctl reload`.
 and `Ctrl` count as hold modifiers. Press `Enter` to focus the highlighted
 window or `Escape` to close.
 
-**A window preview goes blank after dragging it.** Occasionally a screencopy
-fails after moving a window between workspaces. Close and reopen the overview
-to bring the preview back.
+**A window preview goes blank after dragging it.** This can happen
+after moving a window to another workspace. Close and reopen the overview to
+bring the preview back.
 
 **Upgrading from an older version of this fork.** Versions before 2.0.0 used the
 id `omarchy-overview`. Run `omarchy plugin remove omarchy-overview`, install
