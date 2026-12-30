@@ -1,6 +1,6 @@
 # Omarchy View
 
-A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.com/basecamp/omarchy).
+A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.com/omacom/omarchy).
 
 ![Omarchy View screenshot](preview.png)
 
@@ -23,8 +23,8 @@ A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.co
 
 ## Requirements
 
-- Omarchy with shell plugin support (`omarchy plugin` commands). Tested on Omarchy 4.0.6.
-- Hyprland with the Lua config (`~/.config/hypr/bindings.lua`). Tested on Hyprland 0.56.2.
+- Omarchy with shell plugin support (`omarchy plugin` commands). Tested on Omarchy 4.6.1 (see [Configuration](#configuration) for a `shell.json` settings limitation).
+- Hyprland with the Lua config (`~/.config/hypr/bindings.lua`). Tested on Hyprland 0.57.2.
 
 ---
 
@@ -121,6 +121,12 @@ When opened with `open`, the overview stays open until you click, press
 
 ## Configuration
 
+> **Note:** On Omarchy 4.6.1, these `shell.json` settings are ignored and the
+> defaults apply. The shell gives third-party plugins a limited API without
+> `shellConfig`, so the plugin can't read its `plugins` entry. That also means
+> `showSpecialWorkspaces` stays off when configured through `shell.json` on
+> Omarchy 4.6.1.
+
 Add settings to the plugin's entry in the `plugins` array of
 `~/.config/omarchy/shell.json`, for example:
 
@@ -173,6 +179,10 @@ and run `hyprctl reload`.
 **The overview stays open after I release the modifier.** Only `Alt`, `Super`
 and `Ctrl` count as hold modifiers. Press `Enter` to focus the highlighted
 window or `Escape` to close.
+
+**A window preview goes blank after dragging it.** Occasionally a screencopy
+fails after moving a window between workspaces. Close and reopen the overview
+to bring the preview back.
 
 **Upgrading from an older version of this fork.** Versions before 2.0.0 used the
 id `omarchy-overview`. Run `omarchy plugin remove omarchy-overview`, install
