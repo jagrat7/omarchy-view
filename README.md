@@ -14,7 +14,6 @@ A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.co
 - **Drag and drop** — drag a window onto another workspace to move it there without leaving where you are, or onto another window in the same workspace to swap them.
 - **Keyboard navigation** — move around the grid with the arrow keys or `H` `J` `K` `L`, and jump to a workspace with the number keys.
 - **Mouse actions** — click a window to focus it, click a workspace to switch to it, and scroll to step through workspaces.
-- **Special workspaces** — optionally show your scratchpads, toggle them, create new ones, and drag windows into them.
 - **App icons** — icons for regular apps, web apps, and terminal apps such as Neovim, Yazi and btop.
 - **Theme aware** — uses your active Omarchy theme colors and style.
 - **Scriptable** — open, close and drive it with `omarchy-shell overview` commands.
@@ -23,7 +22,7 @@ A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.co
 
 ## Requirements
 
-- Omarchy with shell plugin support (`omarchy plugin` commands). Tested on Omarchy 4.6.1 (see [Configuration](#configuration) for a `shell.json` settings limitation).
+- Omarchy with shell plugin support (`omarchy plugin` commands). Tested on Omarchy 4.6.1.
 - Hyprland with the Lua config (`~/.config/hypr/bindings.lua`). Tested on Hyprland 0.57.2.
 
 ---
@@ -87,22 +86,18 @@ focus the highlighted window, or switch to the selected workspace if it's empty.
 | :--- | :--- |
 | Left-click a window | Focus it |
 | Scroll | Switch to the next / previous workspace |
-| Middle-click a window | Close the focused window, which may not be the one you clicked (known bug) |
 | Drag a window onto a workspace | Move it there (you stay where you are) |
 | Drag a tiled window onto another in the same workspace | Swap them |
 | Drag a floating window within its workspace | Move it to the drop position |
 | Click a workspace | Switch to it |
 | Click outside the overview | Close the overview |
 
-When special workspaces are shown, clicking one toggles it, and the
-**New special** tile creates a new one.
-
 ### Workspace groups
 
-The grid shows `rows × columns` workspaces at a time (10 by default) and shows
-the group that contains your current workspace. With the defaults, workspaces
-1–10 are one group and 11–20 the next. Tab cycling stays within the current
-group, plus special workspaces if they're shown.
+The grid shows 10 workspaces at a time, in two rows of five, and shows the
+group that contains your current workspace. Workspaces 1–10 are one group and
+11–20 the next. A row with no windows is hidden unless your current workspace
+is in it. Tab cycling stays within the current group.
 
 ### Shell commands
 
@@ -117,32 +112,6 @@ omarchy-shell overview state     # prints "open" or "closed"
 
 When opened with `open`, the overview stays open until you click, press
 `Enter`, or press `Escape`.
-
----
-
-## Configuration
-
-> **Note:** On Omarchy 4.6.1, these `shell.json` settings are ignored and the
-> defaults apply. The shell gives third-party plugins a limited API without
-> `shellConfig`, so the plugin can't read its `plugins` entry.
-
-Add settings to the plugin's entry in the `plugins` array of
-`~/.config/omarchy/shell.json`, for example:
-
-```json
-{ "id": "omarchy-view", "rows": 2, "columns": 5 }
-```
-
-| Setting | Type | Default | Description |
-| :--- | :--- | :--- | :--- |
-| `rows` | integer | `2` | Rows in the workspace grid (1–10). |
-| `columns` | integer | `5` | Columns in the workspace grid (1–20). |
-| `hideEmptyRows` | boolean | `true` | Hide grid rows whose workspaces have no windows. The row with your current workspace is always shown. |
-| `showSpecialWorkspaces` | boolean | `false` | Show special (scratchpad) workspaces below the grid. |
-| `specialWorkspaceColumns` | integer | `5` | Columns used for the special workspace row. |
-| `showIcons` | boolean | `true` | Show app icons on window previews. |
-
-If a change doesn't show up, run `omarchy restart shell`.
 
 ---
 
@@ -178,10 +147,6 @@ and run `hyprctl reload`.
 **The overview stays open after I release the modifier.** Only `Alt`, `Super`
 and `Ctrl` count as hold modifiers. Press `Enter` to focus the highlighted
 window or `Escape` to close.
-
-**A window preview goes blank after dragging it.** This can happen
-after moving a window to another workspace. Close and reopen the overview to
-bring the preview back.
 
 **Upgrading from an older version of this fork.** Versions before 2.0.0 used the
 id `omarchy-overview`. Run `omarchy plugin remove omarchy-overview`, install
