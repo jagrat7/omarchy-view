@@ -2,14 +2,15 @@
   "type": "desktop",
   "title": "Omarchy View",
   "description": "Hyprland workspace overview plugin for Omarchy Shell with live window previews, theme integration, and app icon resolution.",
-  "summary": "Flip through [open windows with Alt+Tab](keyboard@0), see [every workspace live](squares-four), and [drag any window](hand-grabbing) to move or swap it.",
+  "summary": "Flip through [open windows with Alt+Tab](keyboard@0), see [every workspace live](squares-four@4.7), and [drag any window](hand-grabbing@8.1) to move or swap it.",
   "tags": [
     "QML",
     "Quickshell",
     "Hyprland",
     "Omarchy"
   ],
-  "image": "preview.png",
+  "clip": "portfolio-clip.mp4",
+  "image": "portfolio-clip.webp",
   "images": [
     "preview.png"
   ]
