@@ -29,6 +29,59 @@ Item {
     property var windowByAddress: HyprlandData.windowByAddress
     property var windowAddresses: HyprlandData.addresses
     property string selectedWindowAddress: ""
+    property int selectedWorkspaceId: 0
+    property string workspaceKeys: ""
+    property var windowsByWorkspace: ({})
+    readonly property int highlightedWorkspace: selectedWorkspaceId > 0 ? selectedWorkspaceId : effectiveActiveWorkspaceId
+
+    function workspaceKey(id) {
+        return workspaceKeys.charAt(id - workspaceOffset - workspaceGroup * workspacesShown - 1)
+    }
+
+    // Prefer tiles sharing the current row or column before moving across the grid.
+    function neighborWindow(dx, dy) {
+        const wins = windowsByWorkspace[selectedWorkspaceId] ?? []
+        const current = wins.find(w => w.address === selectedWindowAddress)
+        if (!current)
+            return null
+        const axis = dx ? 0 : 1
+        const cross = 1 - axis
+        function center(w, i) { return w.at[i] + w.size[i] / 2 }
+        let best = null
+        let distance = Infinity
+        for (const win of wins) {
+            const along = (center(win, axis) - center(current, axis)) * (dx || dy)
+            if (along <= 0 || win.at[cross] >= current.at[cross] + current.size[cross]
+                    || current.at[cross] >= win.at[cross] + win.size[cross])
+                continue
+            const score = along + Math.abs(center(win, cross) - center(current, cross)) / 2
+            if (score < distance) {
+                best = win
+                distance = score
+            }
+        }
+        return best
+    }
+
+    component KeyBadge: Rectangle {
+        required property string keyText
+        required property bool highlighted
+        visible: keyText.length > 0
+        implicitWidth: Math.max(21, badgeText.implicitWidth + 10)
+        implicitHeight: 21
+        radius: 4
+        color: highlighted ? Common.Color.accent : Common.Color.background
+        border.color: Common.Color.accent
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            text: parent.keyText
+            font.family: Style.font.family
+            font.pixelSize: 12
+            font.bold: true
+            color: parent.highlighted ? Common.Color.background : Common.Color.foreground
+        }
+    }
     property var workspaceIds: HyprlandData.workspaceIds
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
     property real overviewScale: Config.options.overview.scale
@@ -536,6 +589,9 @@ Item {
         if (currentWorkspace >= firstWorkspace && currentWorkspace <= lastWorkspace) {
             rows.add(getWorkspaceRow(currentWorkspace));
         }
+
+        if (selectedWorkspaceId >= firstWorkspace && selectedWorkspaceId <= lastWorkspace)
+            rows.add(getWorkspaceRow(selectedWorkspaceId))
 
         // Add rows with windows
         for (let addr in windowByAddress) {
@@ -1236,6 +1292,16 @@ Item {
                     recaptureToken: root.previewRecaptureToken
                     dropTarget: root.dropTargetWindow === window
 
+                    KeyBadge {
+                        readonly property int slotIndex: root.windowsByWorkspace[window.windowData?.workspace?.id]
+                            ?.findIndex(w => w.address === window.address) ?? -1
+                        keyText: slotIndex >= 0 && slotIndex < 9 ? String(slotIndex + 1) : ""
+                        highlighted: window.selected
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 5
+                    }
+
                     property bool atInitPosition: (initX == x && initY == y)
 
                     property int workspaceColIndex: root.getWorkspaceColumn(windowData?.workspace.id)
@@ -1499,11 +1565,11 @@ Item {
                     readonly property int rowIndex: Math.floor(index / Config.options.overview.columns)
                     readonly property int colIndex: index % Config.options.overview.columns
                     readonly property int workspaceValue: root.getWorkspaceInCell(rowIndex, colIndex)
-                    readonly property bool isActive: workspaceValue === root.effectiveActiveWorkspaceId
+                    readonly property bool isActive: workspaceValue === root.highlightedWorkspace
                     readonly property bool hasWindows: root.workspaceHasWindows(workspaceValue)
 
                     // Empty workspaces already show the large centred number.
-                    visible: hasWindows &&
+                    visible: (hasWindows || root.workspaceKeys.length > 0) &&
                              (!Config.options.overview.hideEmptyRows ||
                               (root.rowsWithContent?.has(rowIndex) ?? true))
                     x: root.workspaceXOffset(rowIndex, colIndex)
@@ -1516,6 +1582,16 @@ Item {
                         ? Common.Color.launcher.selectedText
                         : ColorUtils.applyAlpha(Common.Color.launcher.text, 0.75)
                     readonly property real labelGap: Math.round(root.workspaceLabelSize * 0.6)
+
+                    KeyBadge {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 4
+                        z: 2
+                        readonly property string letter: root.workspaceKey(workspaceLabel.workspaceValue)
+                        keyText: letter ? letter + " · " + workspaceLabel.workspaceValue : ""
+                        highlighted: workspaceLabel.isActive
+                    }
 
                     Rectangle { // Workspace border, broken where the number sits
                         id: workspaceBorder
@@ -1542,7 +1618,7 @@ Item {
                         layer.enabled: true
                         layer.smooth: true
                         Rectangle { // Cut-out for the number
-                            width: labelText.implicitWidth + workspaceLabel.labelGap * 2
+                            width: labelText.visible ? labelText.implicitWidth + workspaceLabel.labelGap * 2 : 0
                             height: labelText.implicitHeight
                             x: (parent.width - width) / 2
                             y: parent.height - height / 2
@@ -1551,6 +1627,7 @@ Item {
 
                     Common.StyledText {
                         id: labelText
+                        visible: !root.workspaceKey(workspaceLabel.workspaceValue)
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: parent.height - Math.round(implicitHeight / 2)
                         text: workspaceLabel.workspaceValue

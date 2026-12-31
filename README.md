@@ -12,7 +12,7 @@ A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.co
 - **Live workspace grid** — see every workspace at once with real-time window previews.
 - **Scrolling layout support** — workspaces using Hyprland's scrolling (infinite) layout expand to show windows that are off-screen.
 - **Drag and drop** — drag a window onto another workspace to move it there without leaving where you are, or drop on the top or bottom third of a tiled preview to stack windows. Drop in the center to swap tiles.
-- **Keyboard navigation** — move around the grid with the arrow keys or `H` `J` `K` `L`, and jump to a workspace with the number keys.
+- **Keyboard navigation** — choose a workspace with the home row, then a window with `1`–`9`.
 - **Mouse actions** — click a window to focus it, click a workspace to switch to it, and middle-click a window to close it.
 - **Special workspaces** — optionally show your scratchpads, toggle them, create new ones, and drag windows into them.
 - **App icons** — icons for regular apps, web apps, and terminal apps such as Neovim, Yazi and btop.
@@ -76,15 +76,20 @@ existing binding.
 
 Press `Super+Shift+Tab` to open the overview and leave it open after releasing the keys. Press it again to dismiss it without changing focus.
 
-Hold the modifier and press `Tab` to open the overview. Release the modifier to
-focus the highlighted window, or switch to the selected workspace if it's empty.
+Hold `Alt` and tap `Tab`. Press `D`, then `2` to highlight the second window on the third workspace in your group. Release `Alt` to focus it. In the persistent overview, press `Enter` or `Space` instead.
+
+![D selects workspace 93 and 2 selects the top-right window](docs/features/keyboard.png)
+
+The home-row mapping follows [OMAlt-Tab](https://github.com/Codesmith28/omalt-tab). The letters repeat for each workspace group. Window numbers run left to right, then top to bottom within a column.
 
 | Key | Action |
 | :--- | :--- |
 | `Tab` / `Shift+Tab` | Highlight the next / previous window |
-| `←` `→` `↑` `↓` or `H` `J` `K` `L` | Move between workspaces in the grid (wraps at the edges) |
-| `1`–`9`, `0` | Jump to workspace 1–9 of the current group (`0` is the tenth) |
-| `Enter` | Focus the highlighted window now |
+| `A S D F G H J K L ;` | Select workspace 1–10 in the group, including empty workspaces |
+| `1`–`9` | Select the numbered window on the highlighted workspace |
+| Arrow keys | Move to a neighboring window, then across the workspace grid |
+| `Home` / `End` | Select the first / last window in recent-use order |
+| `Enter` / `Space` | Focus the selection or switch to the selected empty workspace |
 | `Escape` | Close without changing anything |
 
 ### Mouse
@@ -140,6 +145,7 @@ Add settings to the plugin's entry in the `plugins` array of
 
 | Setting | Type | Default | Description |
 | :--- | :--- | :--- | :--- |
+| `directKeys` | boolean | `true` | Set to `false` to hide key badges and restore H/J/K/L and number keys for workspace navigation. |
 | `rows` | integer | `2` | Rows in the workspace grid (1–10). |
 | `columns` | integer | `5` | Columns in the workspace grid (1–20). |
 | `hideEmptyRows` | boolean | `true` | Hide grid rows whose workspaces have no windows. The row with your current workspace is always shown. |

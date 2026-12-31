@@ -19,9 +19,16 @@
       "hideEmptyRows": true,
       "showSpecialWorkspaces": false,
       "specialWorkspaceColumns": 5,
+      "directKeys": true,
       "showIcons": true
     },
     "schema": [
+      {
+        "key": "directKeys",
+        "type": "boolean",
+        "label": "Home-row workspace and numbered window shortcuts",
+        "defaultValue": true
+      },
       {
         "key": "rows",
         "type": "integer",
