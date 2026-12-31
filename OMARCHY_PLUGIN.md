@@ -1,4 +1,4 @@
-# Omarchy plugin install
+# Install yawp
 
 This directory is packaged as a third-party Omarchy shell plugin.
 
