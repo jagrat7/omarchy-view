@@ -10,6 +10,13 @@ import "../../services"
 Item { // Window
     id: root
     property var toplevel
+
+    MouseArea {
+        anchors.fill: parent
+        acceptedButtons: Qt.MiddleButton
+        onClicked: root.toplevel?.close()
+    }
+
     property var windowData
     property var monitorData
     property var widgetMonitorData

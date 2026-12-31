@@ -1,8 +1,8 @@
-# Omarchy View
+# yawp
 
 A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.com/omacom/omarchy).
 
-![Omarchy View screenshot](preview.png)
+![yawp screenshot](preview.png)
 
 ---
 
@@ -11,9 +11,10 @@ A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.co
 - **Alt+Tab window switching** — hold the modifier and tap `Tab` to cycle windows in most-recently-used order, `Shift+Tab` to go back, and release to focus.
 - **Live workspace grid** — see every workspace at once with real-time window previews.
 - **Scrolling layout support** — workspaces using Hyprland's scrolling (infinite) layout expand to show windows that are off-screen.
-- **Drag and drop** — drag a window onto another workspace to move it there without leaving where you are, or onto another window in the same workspace to swap them.
+- **Drag and drop** — drag a window onto another workspace to move it there without leaving where you are, or drop on the top or bottom third of a tiled preview to stack windows. Drop in the center to swap tiles.
 - **Keyboard navigation** — move around the grid with the arrow keys or `H` `J` `K` `L`, and jump to a workspace with the number keys.
-- **Mouse actions** — click a window to focus it, click a workspace to switch to it, and scroll to step through workspaces.
+- **Mouse actions** — click a window to focus it, click a workspace to switch to it, and middle-click a window to close it.
+- **Special workspaces** — optionally show your scratchpads, toggle them, create new ones, and drag windows into them.
 - **App icons** — icons for regular apps, web apps, and terminal apps such as Neovim, Yazi and btop.
 - **Theme aware** — uses your active Omarchy theme colors and style.
 - **Scriptable** — open, close and drive it with `omarchy-shell overview` commands.
@@ -29,15 +30,17 @@ A workspace overview and Alt+Tab window switcher for [Omarchy](https://github.co
 
 ## Install
 
+The plugin ID and Hyprland shortcut prefix remain `omarchy-view` for compatibility with existing settings.
+
 ```bash
-omarchy plugin add https://github.com/jagrat7/omarchy-view.git --enable
+omarchy plugin add https://github.com/jagrat7/yawp.git --enable
 ```
 
 <details>
 <summary>Manual install</summary>
 
 ```bash
-git clone https://github.com/jagrat7/omarchy-view.git \
+git clone https://github.com/jagrat7/yawp.git \
   ~/.config/omarchy/plugins/omarchy-view
 omarchy-shell shell rescanPlugins
 omarchy plugin enable omarchy-view
@@ -53,6 +56,8 @@ The plugin doesn't change your Hyprland config. Add these lines to
 `~/.config/hypr/bindings.lua`, then run `hyprctl reload`:
 
 ```lua
+hl.unbind("SUPER + SHIFT + TAB")
+o.bind("SUPER + SHIFT + TAB", "Toggle overview", hl.dsp.global("omarchy-view:toggle"))
 hl.unbind("ALT + TAB")
 o.bind("ALT + TAB", "Overview", hl.dsp.global("omarchy-view:next"), { repeating = true })
 hl.unbind("ALT + SHIFT + TAB")
@@ -69,6 +74,8 @@ existing binding.
 
 ### Keys
 
+Press `Super+Shift+Tab` to open the overview and leave it open after releasing the keys. Press it again to dismiss it without changing focus.
+
 Hold the modifier and press `Tab` to open the overview. Release the modifier to
 focus the highlighted window, or switch to the selected workspace if it's empty.
 
@@ -78,30 +85,37 @@ focus the highlighted window, or switch to the selected workspace if it's empty.
 | `←` `→` `↑` `↓` or `H` `J` `K` `L` | Move between workspaces in the grid (wraps at the edges) |
 | `1`–`9`, `0` | Jump to workspace 1–9 of the current group (`0` is the tenth) |
 | `Enter` | Focus the highlighted window now |
-| `Escape` | Close without focusing the highlighted window |
+| `Escape` | Close without changing anything |
 
 ### Mouse
 
 | Action | Result |
 | :--- | :--- |
 | Left-click a window | Focus it |
+| Middle-click a window | Close it |
 | Scroll | Switch to the next / previous workspace |
+| Drop on the top or bottom third of a tiled preview in the same workspace | Tile above or below the target in scrolling or dwindle. The highlighted half shows the destination. |
+| Drag a floating window onto the center of a tiled window | Tile it into the workspace layout |
 | Drag a window onto a workspace | Move it there (you stay where you are) |
-| Drag a tiled window onto another in the same workspace | Swap them |
+| Drag a tiled window onto the center of another in the same workspace | Swap them |
 | Drag a floating window within its workspace | Move it to the drop position |
 | Click a workspace | Switch to it |
 | Click outside the overview | Close the overview |
 
+When special workspaces are shown, clicking one toggles it, and the
+**New special** tile creates a new one.
+
 ### Workspace groups
 
-The grid shows 10 workspaces at a time, in two rows of five, and shows the
-group that contains your current workspace. Workspaces 1–10 are one group and
-11–20 the next. A row with no windows is hidden unless your current workspace
-is in it. Tab cycling stays within the current group.
+The grid shows `rows × columns` workspaces at a time (10 by default) and shows
+the group that contains your current workspace. With the defaults, workspaces
+1–10 are one group and 11–20 the next. Tab cycling stays within the current
+group, plus special workspaces if they're shown.
 
 ### Shell commands
 
 ```bash
+omarchy-shell overview toggle    # alternate between open and closed
 omarchy-shell overview open      # open without starting a window switch
 omarchy-shell overview close     # close without changing focus
 omarchy-shell overview next      # open, or highlight the next window
@@ -112,6 +126,28 @@ omarchy-shell overview state     # prints "open" or "closed"
 
 When opened with `open`, the overview stays open until you click, press
 `Enter`, or press `Escape`.
+
+---
+
+## Configuration
+
+Add settings to the plugin's entry in the `plugins` array of
+`~/.config/omarchy/shell.json`, for example:
+
+```json
+{ "id": "omarchy-view", "rows": 2, "columns": 5 }
+```
+
+| Setting | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `rows` | integer | `2` | Rows in the workspace grid (1–10). |
+| `columns` | integer | `5` | Columns in the workspace grid (1–20). |
+| `hideEmptyRows` | boolean | `true` | Hide grid rows whose workspaces have no windows. The row with your current workspace is always shown. |
+| `showSpecialWorkspaces` | boolean | `false` | Show special (scratchpad) workspaces below the grid. |
+| `specialWorkspaceColumns` | integer | `5` | Columns used for the special workspace row. |
+| `showIcons` | boolean | `true` | Show app icons on window previews. |
+
+If a change doesn't show up, run `omarchy restart shell`.
 
 ---
 
