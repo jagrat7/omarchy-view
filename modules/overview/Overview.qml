@@ -199,7 +199,9 @@ Scope {
 
     function advanceWindowSwitch(delta) {
         if (GlobalStates.overviewOpen) {
-            // If the compositor shortcut refires, its modifier is still held.
+            // A cycling shortcut can also start from a toggled overview.
+            if (!windowSwitching)
+                modifierFallbackTimer.restart();
             windowSwitching = true;
             sawSwitchKeyEvent = true;
             switchModifiersHeld = true;
@@ -293,7 +295,10 @@ Scope {
     }
 
     function toggle(payloadJson) {
-        advanceWindowSwitch(1);
+        if (GlobalStates.overviewOpen)
+            close();
+        else
+            open(payloadJson);
     }
 
     Timer {
@@ -362,6 +367,12 @@ Scope {
 
     GlobalShortcut {
         appid: "omarchy-view"
+        name: "toggle"
+        onPressed: overviewScope.toggle("")
+    }
+
+    GlobalShortcut {
+        appid: "omarchy-view"
         name: "next"
         onPressed: overviewScope.advanceWindowSwitch(1)
     }
@@ -400,10 +411,11 @@ Scope {
 
             // The switcher keeps its modifier held, so compositor binds like
             // SUPER + mouse:272 (window.drag) would grab the real window under
-            // the overlay. Tab cycling is handled locally by keyHandler.
+            // the overlay. Leave global shortcuts available in persistent mode
+            // so the same binding can dismiss the overview.
             ShortcutInhibitor {
                 window: root
-                enabled: GlobalStates.overviewOpen
+                enabled: GlobalStates.overviewOpen && overviewScope.windowSwitching
             }
 
             HyprlandFocusGrab {
