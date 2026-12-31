@@ -78,7 +78,7 @@ Press `Super+Shift+Tab` to open the overview and leave it open after releasing t
 
 Hold `Alt` and tap `Tab`. Press `D`, then `2` to highlight the second window on the third workspace in your group. Release `Alt` to focus it. In the persistent overview, press `Enter` or `Space` instead.
 
-![D selects workspace 93 and 2 selects the top-right window](docs/features/keyboard.png)
+![D selects workspace 3 and 2 selects the top-right window](docs/features/keyboard.png)
 
 The home-row mapping follows [OMAlt-Tab](https://github.com/Codesmith28/omalt-tab). The letters repeat for each workspace group. Window numbers run left to right, then top to bottom within a column.
 

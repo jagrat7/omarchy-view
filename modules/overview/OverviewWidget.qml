@@ -1588,8 +1588,7 @@ Item {
                         anchors.bottom: parent.bottom
                         anchors.bottomMargin: 4
                         z: 2
-                        readonly property string letter: root.workspaceKey(workspaceLabel.workspaceValue)
-                        keyText: letter ? letter + " · " + workspaceLabel.workspaceValue : ""
+                        keyText: root.workspaceKey(workspaceLabel.workspaceValue)
                         highlighted: workspaceLabel.isActive
                     }
 
