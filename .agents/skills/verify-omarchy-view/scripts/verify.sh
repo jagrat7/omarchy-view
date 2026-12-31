@@ -39,7 +39,13 @@ hyprctl -j workspaces | jq -e 'all(.[]; .id != 98)' >/dev/null
 cp -r common modules services "$scratch"
 ln -s /usr/share/omarchy/shell/{Commons,Ui} "$scratch/"
 cp "$scripts/drag.qml" "$scratch/shell.qml"
-rule=${1:-scrolling}
+mode=${1:-scrolling}
+rule=$mode
+if [[ $mode == keyboard ]]; then
+    command -v wtype >/dev/null
+    hyprctl -j workspaces | jq -e 'all(.[]; .id != 100)' >/dev/null
+    rule=dwindle
+fi
 export ZONE=${2:-below}
 [[ $rule == scrolling || $rule == dwindle ]]
 hyprctl eval "hl.workspace_rule({workspace='98',layout='$rule'})"
@@ -52,6 +58,44 @@ for app in "$TEST_DST" "view-other-$$" "$TEST_SRC"; do
     pids+=($!)
     sleep .4
 done
+if [[ $mode == keyboard ]]; then
+    # Check the real overlay against compositor geometry, independent of yawp's selection state.
+    for _ in {1..30}; do
+        hyprctl -j clients | jq '[.[] | select(.workspace.id==98) | {address,at,class}] | sort_by(.at)' >"$proof/order.json"
+        [[ $(jq length "$proof/order.json") == 3 ]] && break
+        sleep .1
+    done
+    jq -e 'length==3' "$proof/order.json" >/dev/null
+    drive() {
+        echo "$*" | tee -a "$proof/keys.log"
+        omarchy-shell overview open
+        sleep .4
+        [[ $(omarchy-shell overview state) == open ]]
+        wtype "$@"
+        sleep .45
+        [[ $(omarchy-shell overview state) == closed ]]
+        hyprctl -j activeworkspace | jq .id | tee -a "$proof/keys.log"
+    }
+    drive -k semicolon -s 100 -k Escape
+    [[ $(hyprctl -j activeworkspace | jq .id) == 98 ]]
+    drive -k semicolon -s 100 -k space
+    [[ $(hyprctl -j activeworkspace | jq .id) == 100 ]]
+    drive -k k -s 100 -k 2 -s 100 -k Return
+    hyprctl -j activewindow | jq '{address,class}' | tee "$proof/focus.json"
+    [[ $(jq -r .address "$proof/focus.json") == $(jq -r '.[1].address' "$proof/order.json") ]]
+    drive -k k -s 100 -k Right -s 100 -k Return
+    hyprctl -j activewindow | jq '{address,class}' | tee "$proof/right.json"
+    jq -e --slurpfile current "$proof/right.json" '.[0].at[0] as $x |
+        any(.[]; .address == $current[0].address and .at[0] > $x)' "$proof/order.json"
+    for key in Home End; do
+        hyprctl -j clients | jq '[.[]|select(.workspace.id==98)] | sort_by(.focusHistoryID) | map(.address)' >"$proof/mru.json"
+        drive -k "$key" -s 100 -k Return
+        index=0
+        if [[ $key == End ]]; then index=-1; fi
+        [[ $(hyprctl -j activewindow | jq -r .address) == $(jq -r ".[$index]" "$proof/mru.json") ]]
+    done
+    exit 0
+fi
 snapshot() {
     hyprctl -j clients | jq --arg src "$TEST_SRC" --arg dst "$TEST_DST" '[.[]|select(.workspace.id==98 and (.class==$src or .class==$dst))|{class,at,size,floating}]|sort_by(.class)'
 }

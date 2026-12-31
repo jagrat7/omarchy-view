@@ -28,6 +28,7 @@ Read [the feature map](../../../docs/features/README.md). Run serially in an idl
 
 ```bash
 V=.agents/skills/verify-omarchy-view/scripts/verify.sh
+"$V" keyboard  # needs wtype and empty workspaces 98 and 100
 "$V" scrolling below
 "$V" scrolling above
 "$V" dwindle below
@@ -36,7 +37,7 @@ V=.agents/skills/verify-omarchy-view/scripts/verify.sh
 
 ## Evidence
 
-The printed /tmp/omarchy-view-verification-* directory retains toggle.txt, drag.log with Qt press/move coordinates and hint selection, hint.png, before.json, after.json and final-state.txt. Require the visible hint and corresponding non-overlapping tiled positions from Hyprland. Report unsupported entry points separately. This tests the actual widget in a temporary panel, with the installed shell checked separately.
+The keyboard run drives the installed overlay and records keys.log, order.json and focus.json. The printed /tmp/omarchy-view-verification-* directory retains toggle.txt, drag.log with Qt press/move coordinates and hint selection, hint.png, before.json, after.json and final-state.txt. Require the visible hint and corresponding non-overlapping tiled positions from Hyprland. Report unsupported entry points separately. This tests the actual widget in a temporary panel, with the installed shell checked separately.
 
 ## Cleanup
 
