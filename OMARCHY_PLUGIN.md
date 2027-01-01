@@ -1,4 +1,4 @@
-# Omarchy plugin install
+# Install yawp
 
 This directory is packaged as a third-party Omarchy shell plugin.
 
@@ -30,8 +30,9 @@ o.bind("ALT + TAB", "Overview", hl.dsp.global("omarchy-view:next"), { repeating 
 
 Hold `Alt` to keep the overview open and press `Tab` repeatedly to cycle
 through windows in most-recently-used order. Releasing `Alt` focuses the
-highlighted window; `Shift+Tab` moves backward, `Enter` confirms, and `Escape`
-cancels. The same global shortcut can be bound to `SUPER + TAB` or another
+highlighted window. Press `A S D F G H J K L ;` to select a workspace in the
+current group, then `1`–`9` to select a window. `Shift+Tab` moves backward,
+`Enter` or `Space` confirms, and `Escape` cancels. The same global shortcut can be bound to `SUPER + TAB` or another
 supported modifier combination.
 
 Settings are read inline from `~/.config/omarchy/shell.json`, inside the
@@ -45,6 +46,7 @@ Settings are read inline from `~/.config/omarchy/shell.json`, inside the
   "hideEmptyRows": true,
   "showSpecialWorkspaces": false,
   "specialWorkspaceColumns": 5,
+  "directKeys": true,
   "showIcons": true
 }
 ```

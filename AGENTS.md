@@ -18,7 +18,7 @@ Run these checks after changing the plugin:
 
 ```bash
 # Validate the plugin manifest and directory structure.
-omarchy plugin validate /home/jagrat/dev/omarchy-view
+omarchy plugin validate "$PWD"
 
 # Validate edited QML files. Warnings from the existing project/import context
 # are acceptable, but the command must exit successfully.

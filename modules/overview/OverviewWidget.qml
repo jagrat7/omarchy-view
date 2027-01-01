@@ -29,6 +29,59 @@ Item {
     property var windowByAddress: HyprlandData.windowByAddress
     property var windowAddresses: HyprlandData.addresses
     property string selectedWindowAddress: ""
+    property int selectedWorkspaceId: 0
+    property string workspaceKeys: ""
+    property var windowsByWorkspace: ({})
+    readonly property int highlightedWorkspace: selectedWorkspaceId > 0 ? selectedWorkspaceId : effectiveActiveWorkspaceId
+
+    function workspaceKey(id) {
+        return workspaceKeys.charAt(id - workspaceOffset - workspaceGroup * workspacesShown - 1)
+    }
+
+    // Prefer tiles sharing the current row or column before moving across the grid.
+    function neighborWindow(dx, dy) {
+        const wins = windowsByWorkspace[selectedWorkspaceId] ?? []
+        const current = wins.find(w => w.address === selectedWindowAddress)
+        if (!current)
+            return null
+        const axis = dx ? 0 : 1
+        const cross = 1 - axis
+        function center(w, i) { return w.at[i] + w.size[i] / 2 }
+        let best = null
+        let distance = Infinity
+        for (const win of wins) {
+            const along = (center(win, axis) - center(current, axis)) * (dx || dy)
+            if (along <= 0 || win.at[cross] >= current.at[cross] + current.size[cross]
+                    || current.at[cross] >= win.at[cross] + win.size[cross])
+                continue
+            const score = along + Math.abs(center(win, cross) - center(current, cross)) / 2
+            if (score < distance) {
+                best = win
+                distance = score
+            }
+        }
+        return best
+    }
+
+    component KeyBadge: Rectangle {
+        required property string keyText
+        required property bool highlighted
+        visible: keyText.length > 0
+        implicitWidth: Math.max(21, badgeText.implicitWidth + 10)
+        implicitHeight: 21
+        radius: 4
+        color: highlighted ? Common.Color.accent : Common.Color.background
+        border.color: Common.Color.accent
+        Text {
+            id: badgeText
+            anchors.centerIn: parent
+            text: parent.keyText
+            font.family: Style.font.family
+            font.pixelSize: 12
+            font.bold: true
+            color: parent.highlighted ? Common.Color.background : Common.Color.foreground
+        }
+    }
     property var workspaceIds: HyprlandData.workspaceIds
     property var monitorData: HyprlandData.monitors.find(m => m.id === root.monitor?.id)
     property real overviewScale: Config.options.overview.scale
@@ -63,7 +116,13 @@ Item {
     property int draggingFromWorkspace: -1
     property int draggingTargetWorkspace: -1
     property string draggingTargetSpecialWorkspace: ""
-    property string draggingTargetWindowAddress: ""
+    property var dropTargetWindow: null
+    property string dropZone: ""
+
+    function clearDropHint() {
+        dropTargetWindow = null
+        dropZone = ""
+    }
     property int previewRecaptureToken: 0
     property var allWorkspaces: HyprlandData.allWorkspaces
     property bool previewsEnabled: Config.options.overview.previewsEnabled
@@ -531,6 +590,9 @@ Item {
             rows.add(getWorkspaceRow(currentWorkspace));
         }
 
+        if (selectedWorkspaceId >= firstWorkspace && selectedWorkspaceId <= lastWorkspace)
+            rows.add(getWorkspaceRow(selectedWorkspaceId))
+
         // Add rows with windows
         for (let addr in windowByAddress) {
             const win = windowByAddress[addr];
@@ -965,7 +1027,7 @@ Item {
                                                 hoverEnabled: true
                                                 onEntered: hovered = true
                                                 onExited: hovered = false
-                                                acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                                                acceptedButtons: Qt.LeftButton
                                                 drag.target: parent
                                                 onPressed: (mouse) => {
                                                     root.draggingFromWorkspace = -1
@@ -1036,13 +1098,6 @@ Item {
                                                             Hyprland.dispatch(`hl.dsp.focus({ window = 'address:${windowData.address}' })`);
                                                         } else {
                                                             Hyprland.dispatch(`focuswindow address:${windowData.address}`);
-                                                        }
-                                                        event.accepted = true;
-                                                    } else if (event.button === Qt.MiddleButton) {
-                                                        if (Hyprland.usingLua) {
-                                                            Hyprland.dispatch(`hl.dsp.window.close('address:${windowData.address}')`);
-                                                        } else {
-                                                            Hyprland.dispatch(`closewindow address:${windowData.address}`);
                                                         }
                                                         event.accepted = true;
                                                     }
@@ -1235,7 +1290,17 @@ Item {
                     availableWorkspaceHeight: root.workspaceImplicitHeight
                     widgetMonitorId: root.monitor.id
                     recaptureToken: root.previewRecaptureToken
-                    dropTarget: address === root.draggingTargetWindowAddress
+                    dropTarget: root.dropTargetWindow === window
+
+                    KeyBadge {
+                        readonly property int slotIndex: root.windowsByWorkspace[window.windowData?.workspace?.id]
+                            ?.findIndex(w => w.address === window.address) ?? -1
+                        keyText: slotIndex >= 0 && slotIndex < 9 ? String(slotIndex + 1) : ""
+                        highlighted: window.selected
+                        anchors.right: parent.right
+                        anchors.top: parent.top
+                        anchors.margins: 5
+                    }
 
                     property bool atInitPosition: (initX == x && initY == y)
 
@@ -1261,9 +1326,61 @@ Item {
                         window.y = Qt.binding(() => window.initY)
                     }
 
-                    function rearrangeInWorkspace(dropPoint, cursorPoint) {
+                    function updateDropHint(point) {
+                        const id = windowData?.workspace?.id
+                        const target = root.tiledWindowAt(point, id, window.address)
+                        root.dropTargetWindow = target
+                        root.dropZone = ""
+                        if (!target)
+                            return
+                        const layout = HyprlandData.workspaceById[id]?.tiledLayout
+                        const y = (point.y - target.y) / target.height
+                        if (Hyprland.usingLua && (layout === "scrolling" || layout === "dwindle")
+                                && (y < 0.33 || y > 0.67))
+                            root.dropZone = y < 0.33 ? "above" : "below"
+                        else
+                            root.dropZone = windowData.floating ? "tile" : "swap"
+                    }
+
+                    function stackAt(target, zone, cursorX, cursorY) {
+                        const dest = target.windowData
+                        const above = zone === "above"
+                        // Scrolling appends to the column. Move back up to the requested row.
+                        const rows = root.windows.filter(w => !w.floating && !w.hidden
+                            && w.workspace.id === dest.workspace.id && w.address !== window.address
+                            && Math.abs(w.at[0] - dest.at[0]) < 3
+                            && (w.at[1] > dest.at[1] || (above && w.address === dest.address)))
+                            .sort((a, b) => b.at[1] - a.at[1])
+                            .map(w => "'address:" + w.address + "'").join(",")
+                        Hyprland.dispatch(`function()
+                            local src, dst = 'address:${window.address}', 'address:${target.address}'
+                            local a, b = hl.get_window(src), hl.get_window(dst)
+                            if not a or not b or b.floating or a.workspace.id ~= b.workspace.id then return end
+                            local layout = b.workspace.tiled_layout
+                            if layout ~= 'scrolling' and layout ~= 'dwindle' then return end
+                            local old = hl.get_active_workspace().id
+                            local d, w = hl.dispatch, hl.dsp.window
+                            d(w.float({window=src, action='on'}))
+                            d(hl.dsp.focus({window=dst}))
+                            if layout == 'dwindle' then d(hl.dsp.layout('preselect ${above ? "u" : "d"}')) end
+                            d(w.float({window=src, action='off'}))
+                            if layout == 'scrolling' and not a.floating then
+                                d(hl.dsp.focus({window=src}))
+                                d(hl.dsp.layout('consume_or_expel prev'))
+                                for _, row in ipairs({${rows}}) do d(w.swap({window=src, target=row})) end
+                            end
+                            if old ~= b.workspace.id then d(hl.dsp.focus({workspace=tostring(old)})) end
+                            d(hl.dsp.cursor.move({x=${cursorX}, y=${cursorY}}))
+                        end`)
+                    }
+
+                    function rearrangeInWorkspace(target, zone, cursorPoint) {
                         const address = window.windowData?.address
-                        if (window.windowData?.floating) {
+                        const cursorX = Math.round(cursorPoint.x + (root.monitorData?.x ?? 0))
+                        const cursorY = Math.round(cursorPoint.y + (root.monitorData?.y ?? 0))
+                        if (target && (zone === "above" || zone === "below")) {
+                            window.stackAt(target, zone, cursorX, cursorY)
+                        } else if (window.windowData?.floating && !target) {
                             //INFO: Move floating window within its workspace
                             const dx = Math.round((window.x - window.initX) / (root.overviewScale * window.geometryScaleX))
                             const dy = Math.round((window.y - window.initY) / (root.overviewScale * window.geometryScaleY))
@@ -1277,15 +1394,14 @@ Item {
                                 Hyprland.dispatch(`movewindowpixel ${dx} ${dy},address:${address}`)
                             }
                         } else {
-                            const target = root.tiledWindowAt(dropPoint, window.windowData?.workspace?.id, window.address)
                             if (!target) {
                                 window.restoreGeometryBinding()
                                 return
                             }
-                            //INFO: Swap tiled windows within a workspace
-                            // Swapping warps the cursor to the moved window, so put it back where it was dropped.
-                            const cursorX = Math.round(cursorPoint.x + (root.monitorData?.x ?? 0))
-                            const cursorY = Math.round(cursorPoint.y + (root.monitorData?.y ?? 0))
+                            if (window.windowData.floating)
+                                Hyprland.dispatch(Hyprland.usingLua
+                                    ? `hl.dsp.window.float({action = 'off', window = 'address:${address}'})`
+                                    : `settiled address:${address}`)
                             if (Hyprland.usingLua) {
                                 Hyprland.dispatch(`function() hl.dispatch(hl.dsp.window.swap({window = 'address:${address}', target = 'address:${target.windowData?.address}'})); hl.dispatch(hl.dsp.cursor.move({x = ${cursorX}, y = ${cursorY}})) end`);
                             } else {
@@ -1309,7 +1425,7 @@ Item {
                         hoverEnabled: true
                         onEntered: hovered = true
                         onExited: hovered = false
-                        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
+                        acceptedButtons: Qt.LeftButton
                         drag.target: parent
                         onPressed: (mouse) => {
                             root.draggingFromWorkspace = windowData?.workspace.id
@@ -1321,25 +1437,30 @@ Item {
                             window.Drag.hotSpot.y = mouse.y
                         }
                         onPositionChanged: (mouse) => {
-                            if (!window.pressed)
-                                return
-                            const sameWorkspace = root.draggingTargetWorkspace === windowData?.workspace.id
-                            const target = (sameWorkspace && !windowData?.floating)
-                                ? root.tiledWindowAt(dragArea.mapToItem(windowSpace, mouse.x, mouse.y), windowData?.workspace.id, window.address)
-                                : null
-                            root.draggingTargetWindowAddress = target?.address ?? ""
+                            if (drag.active)
+                                window.updateDropHint(dragArea.mapToItem(windowSpace, mouse.x, mouse.y))
+                        }
+                        onCanceled: {
+                            window.pressed = false
+                            window.Drag.active = false
+                            root.clearDropHint()
+                            root.draggingFromWorkspace = -1
+                            root.draggingTargetWorkspace = -1
+                            root.draggingTargetSpecialWorkspace = ""
+                            window.restoreGeometryBinding()
                         }
                         onReleased: (mouse) => {
                             const targetWorkspace = root.draggingTargetWorkspace
                             const targetSpecialWorkspace = root.draggingTargetSpecialWorkspace
-                            const dropPoint = dragArea.mapToItem(windowSpace, mouse.x, mouse.y)
+                            const target = root.dropTargetWindow
+                            const zone = root.dropZone
                             const cursorPoint = dragArea.mapToItem(null, mouse.x, mouse.y)
                             window.pressed = false
                             window.Drag.active = false
                             root.draggingFromWorkspace = -1
                             root.draggingTargetWorkspace = -1
                             root.draggingTargetSpecialWorkspace = ""
-                            root.draggingTargetWindowAddress = ""
+                            root.clearDropHint()
                             if (targetSpecialWorkspace === root.createSpecialWorkspaceTarget) {
                                 const createdName = root.nextSpecialWorkspaceName()
                                 //INFO: From normal TO special
@@ -1368,8 +1489,8 @@ Item {
                                 }
                                 updateWindowPosition.restart()
                             }
-                            else if (targetWorkspace !== -1) {
-                                window.rearrangeInWorkspace(dropPoint, cursorPoint)
+                            else if (target || targetWorkspace !== -1) {
+                                window.rearrangeInWorkspace(target, zone, cursorPoint)
                             }
                             else {
                                 window.restoreGeometryBinding()
@@ -1386,13 +1507,6 @@ Item {
                                     Hyprland.dispatch(`focuswindow address:${windowData.address}`)
                                 }
                                 event.accepted = true
-                            } else if (event.button === Qt.MiddleButton) {
-                                if (Hyprland.usingLua) {
-                                    Hyprland.dispatch(`hl.dsp.window.close('address:${windowData.address}')`);
-                                } else {
-                                    Hyprland.dispatch(`closewindow address:${windowData.address}`)
-                                }
-                                event.accepted = true
                             }
                         }
 
@@ -1405,6 +1519,44 @@ Item {
                 }
             }
 
+            Rectangle {
+                id: dropHint
+                objectName: "dropHint"
+                readonly property var tile: root.dropTargetWindow
+                readonly property bool split: root.dropZone === "above" || root.dropZone === "below"
+                visible: !!tile && root.dropZone !== ""
+                z: root.windowDraggingZ + 2
+                x: tile?.x ?? 0
+                y: (tile?.y ?? 0) + (root.dropZone === "below" ? height : 0)
+                width: tile?.width ?? 0
+                height: (tile?.height ?? 0) / (split ? 2 : 1)
+                color: ColorUtils.applyAlpha(border.color, 0.32)
+                border.width: 2
+                border.color: Common.Color.accent
+                radius: 5
+
+                Rectangle {
+                    anchors.centerIn: parent
+                    width: Math.min(parent.width, hintText.implicitWidth + 14)
+                    height: Math.min(parent.height, 24)
+                    radius: 5
+                    color: Common.Color.background
+                    Text {
+                        id: hintText
+                        anchors.fill: parent
+                        horizontalAlignment: Text.AlignHCenter
+                        verticalAlignment: Text.AlignVCenter
+                        color: Common.Color.foreground
+                        font.pixelSize: 12
+                        minimumPixelSize: 8
+                        fontSizeMode: Text.Fit
+                        text: root.dropZone === "above" ? "↑ Tile above"
+                            : root.dropZone === "below" ? "↓ Tile below"
+                            : root.dropZone === "tile" ? "Tile" : "Swap"
+                    }
+                }
+            }
+
             Repeater { // Workspace labels
                 model: root.workspacesShown
                 delegate: Item {
@@ -1413,11 +1565,11 @@ Item {
                     readonly property int rowIndex: Math.floor(index / Config.options.overview.columns)
                     readonly property int colIndex: index % Config.options.overview.columns
                     readonly property int workspaceValue: root.getWorkspaceInCell(rowIndex, colIndex)
-                    readonly property bool isActive: workspaceValue === root.effectiveActiveWorkspaceId
+                    readonly property bool isActive: workspaceValue === root.highlightedWorkspace
                     readonly property bool hasWindows: root.workspaceHasWindows(workspaceValue)
 
                     // Empty workspaces already show the large centred number.
-                    visible: hasWindows &&
+                    visible: (hasWindows || root.workspaceKeys.length > 0) &&
                              (!Config.options.overview.hideEmptyRows ||
                               (root.rowsWithContent?.has(rowIndex) ?? true))
                     x: root.workspaceXOffset(rowIndex, colIndex)
@@ -1430,6 +1582,15 @@ Item {
                         ? Common.Color.launcher.selectedText
                         : ColorUtils.applyAlpha(Common.Color.launcher.text, 0.75)
                     readonly property real labelGap: Math.round(root.workspaceLabelSize * 0.6)
+
+                    KeyBadge {
+                        anchors.horizontalCenter: parent.horizontalCenter
+                        anchors.bottom: parent.bottom
+                        anchors.bottomMargin: 4
+                        z: 2
+                        keyText: root.workspaceKey(workspaceLabel.workspaceValue)
+                        highlighted: workspaceLabel.isActive
+                    }
 
                     Rectangle { // Workspace border, broken where the number sits
                         id: workspaceBorder
@@ -1456,7 +1617,7 @@ Item {
                         layer.enabled: true
                         layer.smooth: true
                         Rectangle { // Cut-out for the number
-                            width: labelText.implicitWidth + workspaceLabel.labelGap * 2
+                            width: labelText.visible ? labelText.implicitWidth + workspaceLabel.labelGap * 2 : 0
                             height: labelText.implicitHeight
                             x: (parent.width - width) / 2
                             y: parent.height - height / 2
@@ -1465,6 +1626,7 @@ Item {
 
                     Common.StyledText {
                         id: labelText
+                        visible: !root.workspaceKey(workspaceLabel.workspaceValue)
                         anchors.horizontalCenter: parent.horizontalCenter
                         y: parent.height - Math.round(implicitHeight / 2)
                         text: workspaceLabel.workspaceValue

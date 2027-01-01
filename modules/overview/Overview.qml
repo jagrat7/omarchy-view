@@ -26,6 +26,30 @@ Scope {
     property bool sawSwitchKeyEvent: false
     property bool switchModifiersHeld: false
     property string pendingWindowAddress: ""
+    readonly property bool directKeys: setting("directKeys", true)
+    readonly property string workspaceKeys: directKeys ? "ASDFGHJKL;" : ""
+    // The badges and shortcuts must agree even when the MRU order changes.
+    readonly property var windowsByWorkspace: {
+        const groups = {}
+        if (!opened || !directKeys)
+            return groups
+        for (const win of windowCandidates()) {
+            const id = win.workspace.id
+            if (id <= 0)
+                continue
+            if (!groups[id])
+                groups[id] = []
+            groups[id].push(win)
+        }
+        for (const id in groups) {
+            const wins = groups[id]
+            const fullscreen = wins.some(w => w.fullscreen > 0)
+            groups[id] = wins.filter(w => !fullscreen || w.fullscreen > 0)
+                .sort((a, b) => a.at[0] - b.at[0] || a.at[1] - b.at[1]
+                    || a.address.localeCompare(b.address))
+        }
+        return groups
+    }
 
     // Read a single value from this plugin's inline shell.json entry, with a
     // fallback for missing/null values. Matches Omarchy Panel.setting().
@@ -112,9 +136,19 @@ Scope {
         workspaceSelectionActive = false;
     }
 
+    function selectWindow(win) {
+        selectedWindowAddress = normalizedAddress(win.address)
+        selectedWorkspaceId = win.workspace.id
+        workspaceSelectionActive = false
+    }
+
     function selectWorkspaceWindow(workspaceId) {
         selectedWorkspaceId = workspaceId;
         workspaceSelectionActive = true;
+        if (directKeys) {
+            selectedWindowAddress = normalizedAddress(windowsByWorkspace[workspaceId]?.[0]?.address)
+            return
+        }
         const candidates = windowCandidates();
         const workspaceWindow = candidates.find(windowData =>
             Number(windowData?.workspace?.id) === workspaceId);
@@ -199,7 +233,9 @@ Scope {
 
     function advanceWindowSwitch(delta) {
         if (GlobalStates.overviewOpen) {
-            // If the compositor shortcut refires, its modifier is still held.
+            // A cycling shortcut can also start from a toggled overview.
+            if (!windowSwitching)
+                modifierFallbackTimer.restart();
             windowSwitching = true;
             sawSwitchKeyEvent = true;
             switchModifiersHeld = true;
@@ -212,11 +248,17 @@ Scope {
     function activateSelectedWindow() {
         const address = selectedWindowAddress;
         const windowData = HyprlandData.windowByAddress[address];
+        const emptyWorkspace = workspaceSelectionActive && !address ? selectedWorkspaceId : 0
         modifierFallbackTimer.stop();
         GlobalStates.overviewOpen = false;
 
-        if (!windowData)
-            return;
+        if (!windowData) {
+            if (directKeys && emptyWorkspace > 0)
+                Hyprland.dispatch(Hyprland.usingLua
+                    ? `hl.dsp.focus({workspace = '${emptyWorkspace}'})`
+                    : `workspace ${emptyWorkspace}`)
+            return
+        }
         pendingWindowAddress = address;
         selectedWindowFocusTimer.restart();
     }
@@ -293,7 +335,10 @@ Scope {
     }
 
     function toggle(payloadJson) {
-        advanceWindowSwitch(1);
+        if (GlobalStates.overviewOpen)
+            close();
+        else
+            open(payloadJson);
     }
 
     Timer {
@@ -362,6 +407,12 @@ Scope {
 
     GlobalShortcut {
         appid: "omarchy-view"
+        name: "toggle"
+        onPressed: overviewScope.toggle("")
+    }
+
+    GlobalShortcut {
+        appid: "omarchy-view"
         name: "next"
         onPressed: overviewScope.advanceWindowSwitch(1)
     }
@@ -400,10 +451,11 @@ Scope {
 
             // The switcher keeps its modifier held, so compositor binds like
             // SUPER + mouse:272 (window.drag) would grab the real window under
-            // the overlay. Tab cycling is handled locally by keyHandler.
+            // the overlay. Leave global shortcuts available in persistent mode
+            // so the same binding can dismiss the overview.
             ShortcutInhibitor {
                 window: root
-                enabled: GlobalStates.overviewOpen
+                enabled: GlobalStates.overviewOpen && overviewScope.windowSwitching
             }
 
             HyprlandFocusGrab {
@@ -519,7 +571,7 @@ Scope {
                     if (overviewScope.windowSwitching)
                         overviewScope.noteSwitchKeyPressed(event);
 
-                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+                    if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter || event.key === Qt.Key_Space) {
                         overviewScope.activateSelectedWindow();
                         event.accepted = true;
                         return;
@@ -533,10 +585,19 @@ Scope {
                         return;
                     }
 
+                    const direct = overviewScope.directKeys
+                    if (direct && (event.key === Qt.Key_Home || event.key === Qt.Key_End)) {
+                        const wins = overviewScope.windowCandidates()
+                        if (wins.length)
+                            overviewScope.selectWindow(wins[event.key === Qt.Key_Home ? 0 : wins.length - 1])
+                        event.accepted = true
+                        return
+                    }
+
                     // Helper: compute current group bounds
                     const workspacesPerGroup = Config.options.overview.rows * Config.options.overview.columns;
                     const compositorWorkspaceId = Hyprland.focusedMonitor?.activeWorkspace?.id ?? 1;
-                    const currentId = overviewScope.workspaceSelectionActive
+                    const currentId = (direct || overviewScope.workspaceSelectionActive)
                         && overviewScope.selectedWorkspaceId > 0
                         ? overviewScope.selectedWorkspaceId
                         : compositorWorkspaceId;
@@ -578,37 +639,36 @@ Scope {
 
                     let targetId = null;
 
-                    // Arrow keys and vim-style hjkl
-                    if (event.key === Qt.Key_Left || event.key === Qt.Key_H) {
-                        targetVisualColumn = (targetVisualColumn - 1 + columns) % columns;
-                    } else if (event.key === Qt.Key_Right || event.key === Qt.Key_L) {
-                        targetVisualColumn = (targetVisualColumn + 1) % columns;
-                    } else if (event.key === Qt.Key_Up || event.key === Qt.Key_K) {
-                        targetVisualRow = (targetVisualRow - 1 + rows) % rows;
-                    } else if (event.key === Qt.Key_Down || event.key === Qt.Key_J) {
-                        targetVisualRow = (targetVisualRow + 1) % rows;
+                    const key = event.key
+                    const left = key === Qt.Key_Left || (!direct && key === Qt.Key_H)
+                    const right = key === Qt.Key_Right || (!direct && key === Qt.Key_L)
+                    const up = key === Qt.Key_Up || (!direct && key === Qt.Key_K)
+                    const down = key === Qt.Key_Down || (!direct && key === Qt.Key_J)
+                    const index = key <= Qt.Key_Z ? overviewScope.workspaceKeys.indexOf(String.fromCharCode(key)) : -1
+                    if (direct && key >= Qt.Key_1 && key <= Qt.Key_9) {
+                        const win = overviewScope.windowsByWorkspace[currentId]?.[key - Qt.Key_1]
+                        if (win)
+                            overviewScope.selectWindow(win)
+                        event.accepted = true
+                        return
                     }
-
-                    // Number keys: jump to workspace within the current group
-                    // 1-9 map to positions 1-9, 0 maps to position 10
-                    else if (event.key >= Qt.Key_1 && event.key <= Qt.Key_9) {
-                        const position = event.key - Qt.Key_0; // 1-9
-                        if (position <= workspacesPerGroup) {
-                            targetId = minWorkspaceId + position - 1;
+                    if (index >= 0 && index < workspacesPerGroup) {
+                        targetId = minWorkspaceId + index
+                    } else if (!direct && key >= Qt.Key_0 && key <= Qt.Key_9) {
+                        const position = key === Qt.Key_0 ? 10 : key - Qt.Key_0
+                        if (position <= workspacesPerGroup)
+                            targetId = minWorkspaceId + position - 1
+                    } else if (left || right || up || down) {
+                        const dx = left ? -1 : right ? 1 : 0
+                        const dy = up ? -1 : down ? 1 : 0
+                        const neighbor = direct && overviewLoader.item?.neighborWindow(dx, dy)
+                        if (neighbor) {
+                            overviewScope.selectWindow(neighbor)
+                            event.accepted = true
+                            return
                         }
-                    } else if (event.key === Qt.Key_0) {
-                        // 0 = 10th workspace in the group (if group has 10+ workspaces)
-                        if (workspacesPerGroup >= 10) {
-                            targetId = minWorkspaceId + 9; // 10th position = offset 9
-                        }
-                    }
-
-                    if (targetId === null && (
-                        event.key === Qt.Key_Left || event.key === Qt.Key_H ||
-                        event.key === Qt.Key_Right || event.key === Qt.Key_L ||
-                        event.key === Qt.Key_Up || event.key === Qt.Key_K ||
-                        event.key === Qt.Key_Down || event.key === Qt.Key_J
-                    )) {
+                        targetVisualColumn = (targetVisualColumn + dx + columns) % columns
+                        targetVisualRow = (targetVisualRow + dy + rows) % rows
                         const targetNormalRow = toNormalRow(targetVisualRow);
                         const targetNormalColumn = toNormalColumn(targetVisualColumn);
                         targetId = minWorkspaceId + targetNormalRow * columns + targetNormalColumn;
@@ -616,12 +676,11 @@ Scope {
 
                     if (targetId !== null) {
                         const clampedTarget = Math.max(minWorkspaceId, Math.min(maxWorkspaceId, targetId));
-			overviewScope.selectWorkspaceWindow(clampedTarget);
-			if (Hyprland.usingLua) {
-				Hyprland.dispatch(`hl.dsp.focus({workspace = '${clampedTarget}'})`);
-			} else {
-				Hyprland.dispatch("workspace " + clampedTarget);
-			}
+                        overviewScope.selectWorkspaceWindow(clampedTarget)
+                        if (!direct)
+                            Hyprland.dispatch(Hyprland.usingLua
+                                ? `hl.dsp.focus({workspace = '${clampedTarget}'})`
+                                : `workspace ${clampedTarget}`)
                         event.accepted = true;
                     }
                 }
@@ -654,6 +713,9 @@ Scope {
                         panelWindow: root
                         shell: overviewScope.shell
                         selectedWindowAddress: overviewScope.selectedWindowAddress
+                        selectedWorkspaceId: overviewScope.directKeys ? overviewScope.selectedWorkspaceId : 0
+                        workspaceKeys: overviewScope.workspaceKeys
+                        windowsByWorkspace: overviewScope.windowsByWorkspace
                         visible: true
                     }
                 }
